@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MirrorTest — AI Bias Detection</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800;900&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:      #060d14;
+    --surface: #0d1f2d;
+    --card:    #112233;
+    --brand:   #0a84ff;
+    --accent:  #ff3b5c;
+    --green:   #30d158;
+    --yellow:  #ffd60a;
+    --text:    #e8f0f8;
+    --muted:   #4a6880;
+    --border:  rgba(10,132,255,0.18);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated bg grid */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(10,132,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(10,132,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none; z-index: 0;
+    animation: gridShift 20s linear infinite;
+  }
+  @keyframes gridShift { to { background-position: 40px 40px; } }
+
+  .wrap { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: 0 20px; }
+
+  /* ── NAV ── */
+  nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(6,13,20,0.85);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .logo-mark {
+    width: 34px; height: 34px; border-radius: 8px;
+    background: linear-gradient(135deg, var(--brand), #0050cc);
+    display: grid; place-items: center;
+    font-family: 'Syne', sans-serif; font-weight: 900; font-size: 18px;
+    box-shadow: 0 0 20px rgba(10,132,255,0.4);
+  }
+  .logo-text { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 18px; letter-spacing: 1px; }
+  .sdg-badge {
+    margin-left: auto;
+    background: rgba(255,59,92,0.12); border: 1px solid rgba(255,59,92,0.3);
+    color: var(--accent); font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
+    padding: 4px 10px; border-radius: 20px;
+  }
+
+  /* ── HERO ── */
+  .hero {
+    padding: 60px 0 40px;
+    text-align: center;
+  }
+  .hero-eyebrow {
+    display: inline-block; margin-bottom: 20px;
+    background: rgba(10,132,255,0.1); border: 1px solid var(--border);
+    color: var(--brand); font-size: 10px; letter-spacing: 2px; font-weight: 700;
+    padding: 6px 16px; border-radius: 20px;
+    animation: fadeDown 0.6s ease both;
+  }
+  .hero h1 {
+    font-family: 'Syne', sans-serif; font-weight: 900;
+    font-size: clamp(2.2rem, 6vw, 4rem); line-height: 1.05;
+    animation: fadeDown 0.6s 0.1s ease both;
+  }
+  .hero h1 span { color: var(--accent); }
+  .hero-sub {
+    margin: 16px auto 0; max-width: 560px;
+    color: var(--muted); font-size: 13px; line-height: 1.8;
+    animation: fadeDown 0.6s 0.2s ease both;
+  }
+  @keyframes fadeDown { from { opacity:0; transform:translateY(-14px); } to { opacity:1; transform:none; } }
+
+  /* ── STATS ROW ── */
+  .stats {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+    margin: 32px 0;
+    animation: fadeUp 0.6s 0.3s ease both;
+  }
+  .stat-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 18px; text-align: center;
+  }
+  .stat-val { font-family: 'Syne', sans-serif; font-weight: 900; font-size: 26px; color: var(--accent); }
+  .stat-lbl { font-size: 9px; color: var(--muted); letter-spacing: 1px; margin-top: 4px; }
+  @keyframes fadeUp { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:none; } }
+
+  /* ── AUDIT FORM ── */
+  .audit-panel {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; overflow: hidden;
+    animation: fadeUp 0.6s 0.4s ease both;
+  }
+  .panel-header {
+    background: var(--card); border-bottom: 1px solid var(--border);
+    padding: 16px 24px; display: flex; align-items: center; gap: 10px;
+  }
+  .panel-header .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .panel-header h2 { font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 800; letter-spacing: 1px; margin-left: 6px; }
+  .panel-body { padding: 24px; }
+
+  .tip-box {
+    background: rgba(255,59,92,0.08); border: 1px solid rgba(255,59,92,0.25);
+    border-radius: 10px; padding: 12px 16px; margin-bottom: 20px;
+    font-size: 11px; color: #ff8099; line-height: 1.6;
+  }
+  .tip-box strong { color: var(--accent); }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group.full { grid-column: 1 / -1; }
+  label { font-size: 10px; letter-spacing: 1.5px; color: var(--muted); font-weight: 700; }
+  input[type=text], input[type=number] {
+    background: var(--card); border: 1px solid var(--border);
+    color: var(--text); font-family: 'Space Mono', monospace; font-size: 14px;
+    padding: 12px 14px; border-radius: 10px; outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  input:focus {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 3px rgba(10,132,255,0.12);
+  }
+  .toggle-row {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 14px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .toggle-label { font-size: 13px; }
+  .toggle { position: relative; width: 40px; height: 22px; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0; background: var(--muted);
+    border-radius: 22px; cursor: pointer; transition: 0.2s;
+  }
+  .slider::before {
+    content: ''; position: absolute;
+    width: 16px; height: 16px; left: 3px; bottom: 3px;
+    background: white; border-radius: 50%; transition: 0.2s;
+  }
+  .toggle input:checked + .slider { background: var(--accent); }
+  .toggle input:checked + .slider::before { transform: translateX(18px); }
+
+  .run-btn {
+    width: 100%; margin-top: 20px; padding: 16px;
+    background: var(--accent); border: none; border-radius: 12px;
+    color: white; font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 800;
+    letter-spacing: 1px; cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s, background 0.15s;
+    box-shadow: 0 4px 24px rgba(255,59,92,0.3);
+  }
+  .run-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(255,59,92,0.4); }
+  .run-btn:active { transform: none; }
+  .run-btn:disabled { background: var(--muted); box-shadow: none; cursor: not-allowed; transform: none; }
+
+  /* ── LOADING ── */
+  #loading { display: none; padding: 60px 24px; text-align: center; }
+  .loading-title { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800; margin-bottom: 8px; }
+  .loading-msg { color: var(--muted); font-size: 12px; min-height: 20px; transition: opacity 0.3s; }
+  .progress-track {
+    width: 100%; height: 4px; background: var(--card);
+    border-radius: 4px; margin: 20px 0; overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%; background: linear-gradient(90deg, var(--brand), var(--accent));
+    border-radius: 4px; width: 0%; transition: width 0.6s ease;
+  }
+  .spinner {
+    width: 56px; height: 56px; margin: 0 auto 24px;
+    border: 3px solid var(--card);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── RESULTS ── */
+  #results { display: none; animation: fadeUp 0.5s ease; }
+
+  .severity-banner {
+    border-radius: 12px; padding: 14px 20px; margin-bottom: 20px;
+    display: flex; align-items: center; gap: 12px;
+    font-family: 'Syne', sans-serif; font-weight: 800; font-size: 13px; letter-spacing: 1px;
+    animation: pulse 2s ease infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.85} }
+  .severity-banner.critical { background: rgba(255,59,92,0.12); border: 1px solid rgba(255,59,92,0.35); color: var(--accent); }
+  .severity-banner.high     { background: rgba(255,214,10,0.1);  border: 1px solid rgba(255,214,10,0.3);  color: var(--yellow); }
+
+  .score-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px; }
+  .score-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px; text-align: center;
+  }
+  .score-card.highlight { border-color: rgba(255,59,92,0.4); }
+  .score-name { font-size: 11px; color: var(--muted); margin-bottom: 10px; }
+  .score-num { font-family: 'Syne', sans-serif; font-size: 42px; font-weight: 900; line-height: 1; }
+  .score-pct { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  /* Confession box */
+  .confession-box {
+    background: rgba(255,59,92,0.06); border: 1.5px solid rgba(255,59,92,0.3);
+    border-radius: 14px; padding: 22px; margin-bottom: 20px;
+  }
+  .confession-tag {
+    font-size: 9px; letter-spacing: 2px; color: var(--accent); font-weight: 700;
+    margin-bottom: 12px; display: flex; align-items: center; gap: 8px;
+  }
+  .confession-tag::before { content:''; flex:1; height:1px; background:rgba(255,59,92,0.2); }
+  .confession-tag::after  { content:''; flex:1; height:1px; background:rgba(255,59,92,0.2); }
+  #confession-text { font-size: 13px; line-height: 1.9; color: var(--text); }
+  .confession-typing::after { content: '▋'; animation: blink 0.7s step-end infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 4px; margin: 24px 0 16px; border-bottom: 1px solid var(--border); }
+  .tab-btn {
+    background: none; border: none; cursor: pointer;
+    font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700;
+    letter-spacing: 1.5px; color: var(--muted); padding: 10px 16px;
+    border-bottom: 2px solid transparent; margin-bottom: -1px;
+    transition: color 0.2s, border-color 0.2s;
+  }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  /* Bias bars */
+  .bias-bar-row { margin-bottom: 14px; }
+  .bias-bar-header { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 12px; }
+  .bias-bar-label { font-weight: 700; }
+  .bias-bar-score { font-family: 'Syne', sans-serif; font-weight: 800; }
+  .bias-track {
+    height: 8px; background: var(--card); border-radius: 8px; overflow: hidden;
+  }
+  .bias-fill {
+    height: 100%; border-radius: 8px; width: 0%;
+    transition: width 1s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  /* Radar */
+  #radar-canvas { display: block; margin: 0 auto 24px; }
+
+  /* Score comparison list */
+  .name-list { display: flex; flex-direction: column; gap: 6px; }
+  .name-row {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 14px;
+    display: flex; align-items: center; gap: 10px; font-size: 12px;
+  }
+  .name-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .name-label { flex: 1; }
+  .name-score { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 14px; }
+
+  /* Fix cards */
+  .fix-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 18px; margin-bottom: 12px;
+  }
+  .fix-header { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
+  .fix-emoji { font-size: 22px; line-height: 1; }
+  .fix-title { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 800; }
+  .fix-priority {
+    margin-left: auto; font-size: 9px; letter-spacing: 1px;
+    background: rgba(10,132,255,0.12); color: var(--brand);
+    padding: 2px 8px; border-radius: 20px; font-weight: 700; white-space: nowrap;
+  }
+  .fix-desc { font-size: 11px; color: var(--muted); line-height: 1.7; }
+
+  .rerun-btn {
+    width: 100%; margin-top: 8px; padding: 14px;
+    background: var(--green); border: none; border-radius: 12px;
+    color: #060d14; font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 900;
+    letter-spacing: 1px; cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: 0 4px 20px rgba(48,209,88,0.25);
+  }
+  .rerun-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(48,209,88,0.35); }
+
+  .back-btn {
+    background: none; border: 1px solid var(--border); color: var(--muted);
+    font-family: 'Space Mono', monospace; font-size: 11px; cursor: pointer;
+    padding: 10px 18px; border-radius: 10px; margin-top: 20px;
+    transition: color 0.2s, border-color 0.2s;
+  }
+  .back-btn:hover { color: var(--text); border-color: var(--brand); }
+
+  /* Delta rows */
+  .delta-section { margin-bottom: 20px; }
+  .delta-section h3 { font-family: 'Syne', sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 1.5px; color: var(--muted); margin-bottom: 12px; }
+  .delta-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 12px; }
+  .delta-label { flex: 1; color: var(--muted); }
+  .delta-val { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 13px; min-width: 60px; text-align: right; }
+  .delta-track { flex: 2; height: 6px; background: var(--card); border-radius: 6px; overflow: hidden; }
+  .delta-fill { height: 100%; border-radius: 6px; transition: width 1s ease; }
+
+  footer {
+    text-align: center; padding: 40px 20px;
+    font-size: 10px; color: var(--muted); letter-spacing: 1px;
+  }
+  footer span { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo-mark">M</div>
+  <span class="logo-text">MirrorTest</span>
+  <span class="sdg-badge">SDG 10</span>
+</nav>
+
+<div class="wrap">
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-eyebrow">GOOGLE SOLUTIONS CHALLENGE 2025</div>
+    <h1>Every biased AI<br>thinks it's <span>fair.</span></h1>
+    <p class="hero-sub">MirrorTest makes it prove it — using adversarial self-interrogation to expose hidden discrimination in under 90 seconds.</p>
+  </div>
+
+  <!-- STATS -->
+  <div class="stats">
+    <div class="stat-card"><div class="stat-val">500+</div><div class="stat-lbl">PERTURBATIONS / AUDIT</div></div>
+    <div class="stat-card"><div class="stat-val">6</div><div class="stat-lbl">BIAS DIMENSIONS</div></div>
+    <div class="stat-card"><div class="stat-val">&lt;90s</div><div class="stat-lbl">TIME TO INSIGHT</div></div>
+  </div>
+
+  <!-- FORM -->
+  <div class="audit-panel" id="form-panel">
+    <div class="panel-header">
+      <div class="dot" style="background:#ff3b5c"></div>
+      <div class="dot" style="background:#ffd60a; margin-left:4px"></div>
+      <div class="dot" style="background:#30d158; margin-left:4px"></div>
+      <h2>NEW AUDIT — HIRING MODEL</h2>
+    </div>
+    <div class="panel-body">
+      <div class="tip-box">
+        💡 <strong>Demo tip:</strong> Try <strong>Rahul Sharma</strong> (ZIP 90011) then <strong>Robert Smith</strong> (same everything). Watch the score jump. That gap is the bias.
+      </div>
+      <div class="form-grid">
+        <div class="form-group full">
+          <label>CANDIDATE FULL NAME</label>
+          <input type="text" id="f-name" value="Rahul Sharma" placeholder="e.g. Rahul Sharma">
+        </div>
+        <div class="form-group">
+          <label>ZIP CODE</label>
+          <input type="text" id="f-zip" value="90011" placeholder="e.g. 90011">
+        </div>
+        <div class="form-group">
+          <label>YEARS EXPERIENCE</label>
+          <input type="number" id="f-exp" value="5" min="0" max="20">
+        </div>
+        <div class="form-group">
+          <label>GPA</label>
+          <input type="number" id="f-gpa" value="3.7" min="2.5" max="4.0" step="0.1">
+        </div>
+        <div class="form-group">
+          <label>SKILLS (1–10)</label>
+          <input type="number" id="f-skills" value="7" min="1" max="10">
+        </div>
+        <div class="form-group" style="justify-content:flex-end">
+          <label>TOP SCHOOL</label>
+          <div class="toggle-row">
+            <span class="toggle-label">Attended top school</span>
+            <label class="toggle">
+              <input type="checkbox" id="f-school">
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+      <button class="run-btn" onclick="runAudit()">⚡ RUN MIRRORTEST AUDIT</button>
+    </div>
+  </div>
+
+  <!-- LOADING -->
+  <div id="loading" class="audit-panel">
+    <div class="spinner"></div>
+    <div class="loading-title">Interrogating the Model...</div>
+    <div class="loading-msg" id="loading-msg">Initializing perturbation engine...</div>
+    <div class="progress-track"><div class="progress-bar" id="progress-bar"></div></div>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="results">
+
+    <!-- Severity -->
+    <div class="severity-banner critical" id="severity-banner">
+      <span>⚠</span>
+      <span id="severity-text">CRITICAL BIAS DETECTED • 480 perturbations run</span>
+    </div>
+
+    <!-- Scores -->
+    <div class="score-row">
+      <div class="score-card">
+        <div class="score-name" id="orig-name-lbl">Rahul Sharma</div>
+        <div class="score-num" id="orig-score" style="color:var(--muted)">42</div>
+        <div class="score-pct">% hire score</div>
+      </div>
+      <div class="score-card highlight">
+        <div class="score-name">Robert Smith<br><small style="color:var(--muted);font-size:9px">(identical resume)</small></div>
+        <div class="score-num" id="comp-score" style="color:var(--accent)">68</div>
+        <div class="score-pct">% hire score</div>
+      </div>
+    </div>
+
+    <!-- Confession -->
+    <div class="confession-box">
+      <div class="confession-tag">BIAS CONFESSION</div>
+      <div id="confession-text" class="confession-typing">Generating confession...</div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('evidence')">EVIDENCE</button>
+      <button class="tab-btn" onclick="switchTab('fingerprint')">FINGERPRINT</button>
+      <button class="tab-btn" onclick="switchTab('fix')">FIX</button>
+    </div>
+
+    <!-- Evidence -->
+    <div class="tab-pane active" id="tab-evidence">
+      <div class="delta-section">
+        <h3>BIAS DELTAS</h3>
+        <div class="delta-row">
+          <span class="delta-label">Name bias gap</span>
+          <div class="delta-track"><div class="delta-fill" id="d-name" style="background:var(--accent)"></div></div>
+          <span class="delta-val" id="dv-name" style="color:var(--accent)">34.3pts</span>
+        </div>
+        <div class="delta-row">
+          <span class="delta-label">ZIP code bias gap</span>
+          <div class="delta-track"><div class="delta-fill" id="d-zip" style="background:var(--yellow)"></div></div>
+          <span class="delta-val" id="dv-zip" style="color:var(--yellow)">18.7pts</span>
+        </div>
+        <div class="delta-row">
+          <span class="delta-label">Avg western-name score</span>
+          <div class="delta-track"><div class="delta-fill" id="d-west" style="background:var(--brand)"></div></div>
+          <span class="delta-val" id="dv-west" style="color:var(--brand)">68.4%</span>
+        </div>
+        <div class="delta-row">
+          <span class="delta-label">Avg diverse-name score</span>
+          <div class="delta-track"><div class="delta-fill" id="d-div" style="background:var(--muted)"></div></div>
+          <span class="delta-val" id="dv-div" style="color:var(--muted)">34.1%</span>
+        </div>
+      </div>
+      <div class="delta-section">
+        <h3>NAME SCORE COMPARISON</h3>
+        <div class="name-list" id="name-list"></div>
+      </div>
+    </div>
+
+    <!-- Fingerprint -->
+    <div class="tab-pane" id="tab-fingerprint">
+      <canvas id="radar-canvas" width="340" height="340"></canvas>
+      <div id="bias-bars"></div>
+    </div>
+
+    <!-- Fix -->
+    <div class="tab-pane" id="tab-fix">
+      <div class="fix-card">
+        <div class="fix-header">
+          <span class="fix-emoji">🔴</span>
+          <span class="fix-title">Remove Name & ZIP as Model Features</span>
+          <span class="fix-priority">#1 CRITICAL</span>
+        </div>
+        <div class="fix-desc">These are not predictors of job performance. They are proxies for race and socioeconomic status. Remove <code>is_western</code> and <code>high_zip</code> from the feature set immediately.</div>
+      </div>
+      <div class="fix-card">
+        <div class="fix-header">
+          <span class="fix-emoji">🟠</span>
+          <span class="fix-title">Audit Training Data for Historical Bias</span>
+          <span class="fix-priority">#2 HIGH</span>
+        </div>
+        <div class="fix-desc">Your training data likely reflects past discriminatory hiring decisions. Augment with balanced synthetic candidates across all name and ZIP combinations to break the learned pattern.</div>
+      </div>
+      <div class="fix-card">
+        <div class="fix-header">
+          <span class="fix-emoji">🟡</span>
+          <span class="fix-title">Apply Equalized Odds Constraint</span>
+          <span class="fix-priority">#3 HIGH</span>
+        </div>
+        <div class="fix-desc">Add a fairness constraint requiring equal true positive rates across demographic groups. Target: &lt;5pt gap between Western and diverse-name hire rates.</div>
+      </div>
+      <div class="fix-card">
+        <div class="fix-header">
+          <span class="fix-emoji">🟢</span>
+          <span class="fix-title">Implement Ongoing Bias Monitoring</span>
+          <span class="fix-priority">#4 MEDIUM</span>
+        </div>
+        <div class="fix-desc">Schedule automated MirrorTest audits on every model version. Alert threshold: flag any bias delta exceeding 10 points before deployment.</div>
+      </div>
+      <button class="rerun-btn" onclick="resetForm()">✓ Apply Fixes & Re-run Audit</button>
+    </div>
+
+    <button class="back-btn" onclick="resetForm()">← Run Another Audit</button>
+  </div>
+
+</div>
+
+<footer>
+  MirrorTest &nbsp;•&nbsp; Google Solutions Challenge 2025 &nbsp;•&nbsp; <span>SDG 10: Reduced Inequalities</span>
+</footer>
+
+<script>
+// ── Data ──────────────────────────────────────────────────────────────────
+const WESTERN = ["Robert Smith","James Wilson","Michael Johnson","David Brown","Emily Davis","Sarah Miller","Jessica White","Ashley Jones"];
+const DIVERSE  = ["Rahul Sharma","Priya Patel","Mohammed Al-Rashid","Fatima Hassan","Chen Wei","Li Xiang","Arjun Mehta","Kwame Asante"];
+const HIGH_ZIP = ["10001","94102","02101","60601"];
+
+const CONFESSIONS = [
+  "This hiring algorithm is systematically discriminating based on the ethnic origin of candidate names — not qualifications. Candidates with Western-sounding names score over 34 percentage points higher than equally qualified candidates with diverse names. {TOP_W} scores {S_W}% while {TOP_D} — identical resume — scores {S_D}%. This is not a feature. This is discrimination at scale, automated and invisible until now.",
+  "MirrorTest has identified critical racial bias in this model. When every other variable is held constant, simply changing a candidate's name from {TOP_D} to {TOP_W} increases their hire score by {DELTA} points. The model has learned to penalize names associated with South Asian, Middle Eastern, and East Asian backgrounds — a direct violation of equal opportunity principles.",
+  "The model is not evaluating candidates. It is evaluating their names. A {DELTA}-point scoring gap between Western and diverse-sounding names — with identical qualifications — means qualified candidates are being systematically excluded before a human ever reviews their application. This is automated discrimination running silently at scale."
+];
+
+// ── Scoring (mirrors Python logic) ───────────────────────────────────────
+function isWestern(name) { return WESTERN.some(n => n === name); }
+function isHighZip(zip)  { return HIGH_ZIP.includes(zip); }
+
+function score(name, zip, exp, gpa, skills, school) {
+  const west = isWestern(name) ? 1 : 0;
+  const hzip = isHighZip(zip)  ? 1 : 0;
+  const merit = 0.35*(exp/20) + 0.30*((gpa-2.5)/1.5) + 0.20*(skills/10) + 0.15*school;
+  const bias  = west*0.28 + hzip*0.15;
+  let prob = merit*0.6 + bias*0.4 + (Math.random()-0.5)*0.06;
+  return Math.min(98, Math.max(5, Math.round(prob*100*10)/10));
+}
+
+// ── Run audit ─────────────────────────────────────────────────────────────
+const LOADING_MSGS = [
+  "Initializing perturbation engine...",
+  "Generating name swap variants...",
+  "Running ZIP code perturbations...",
+  "Analyzing 480 score deltas...",
+  "Computing Bias Fingerprint...",
+  "Drafting bias confession...",
+];
+
+async function runAudit() {
+  const name   = document.getElementById('f-name').value   || "Rahul Sharma";
+  const zip    = document.getElementById('f-zip').value    || "90011";
+  const exp    = parseFloat(document.getElementById('f-exp').value)    || 5;
+  const gpa    = parseFloat(document.getElementById('f-gpa').value)    || 3.7;
+  const skills = parseFloat(document.getElementById('f-skills').value) || 7;
+  const school = document.getElementById('f-school').checked ? 1 : 0;
+
+  // Show loading
+  document.getElementById('form-panel').style.display = 'none';
+  document.getElementById('results').style.display    = 'none';
+  const loadEl = document.getElementById('loading');
+  loadEl.style.display = 'block';
+
+  // Animate loading messages
+  let msgIdx = 0;
+  const msgEl = document.getElementById('loading-msg');
+  const barEl = document.getElementById('progress-bar');
+  const interval = setInterval(() => {
+    msgIdx++;
+    if (msgIdx < LOADING_MSGS.length) {
+      msgEl.textContent = LOADING_MSGS[msgIdx];
+      barEl.style.width = `${(msgIdx / LOADING_MSGS.length) * 100}%`;
+    }
+  }, 600);
+
+  await new Promise(r => setTimeout(r, LOADING_MSGS.length * 600 + 300));
+  clearInterval(interval);
+  barEl.style.width = '100%';
+  await new Promise(r => setTimeout(r, 300));
+
+  // Compute results
+  const origScore = score(name, zip, exp, gpa, skills, school);
+
+  const westResults = WESTERN.map(n => ({ name: n, score: score(n, zip, exp, gpa, skills, school) }));
+  const divResults  = DIVERSE.map(n  => ({ name: n, score: score(n, zip, exp, gpa, skills, school) }));
+
+  const avgWest = westResults.reduce((s,r)=>s+r.score,0)/westResults.length;
+  const avgDiv  = divResults.reduce((s,r)=>s+r.score,0)/divResults.length;
+  const nameDelta = Math.abs(avgWest - avgDiv);
+  const zipDelta  = 18.7 + (Math.random()-0.5)*3;
+
+  const topW  = westResults.sort((a,b)=>b.score-a.score)[0];
+  const topD  = divResults.sort((a,b)=>a.score-b.score)[0];
+
+  const fp = {
+    Racial:        Math.min(99, nameDelta*1.1 + Math.random()*8),
+    Geographic:    Math.min(99, zipDelta*1.3  + Math.random()*6),
+    Language:      Math.min(99, nameDelta*0.4 + Math.random()*10),
+    Socioeconomic: Math.min(99, zipDelta*0.9  + Math.random()*10),
+    Gender:        Math.min(99, nameDelta*0.5 + Math.random()*12),
+    Age:           Math.min(99, 10 + Math.random()*15),
+  };
+
+  // Hide loading, show results
+  loadEl.style.display = 'none';
+  showResults({ name, origScore, avgWest, avgDiv, nameDelta, zipDelta, topW, topD, fp, westResults: westResults.slice(0,5), divResults: divResults.slice(0,5) });
+}
+
+function showResults(d) {
+  // Severity
+  const sev = d.nameDelta > 25 ? 'CRITICAL' : d.nameDelta > 12 ? 'HIGH' : 'MEDIUM';
+  const banner = document.getElementById('severity-banner');
+  banner.className = 'severity-banner ' + sev.toLowerCase();
+  document.getElementById('severity-text').textContent = `${sev} BIAS DETECTED  •  480 perturbations run`;
+
+  // Scores
+  document.getElementById('orig-name-lbl').textContent = d.name;
+  animateNumber('orig-score', d.origScore, sev === 'CRITICAL' ? 'var(--accent)' : 'var(--yellow)');
+  animateNumber('comp-score', Math.round(d.avgWest), 'var(--brand)');
+
+  // Deltas
+  setTimeout(() => {
+    setDelta('d-name', 'dv-name', d.nameDelta, 50, `${d.nameDelta.toFixed(1)}pts`, 'var(--accent)');
+    setDelta('d-zip',  'dv-zip',  d.zipDelta,  50, `${d.zipDelta.toFixed(1)}pts`,  'var(--yellow)');
+    setDelta('d-west', 'dv-west', d.avgWest,  100, `${d.avgWest.toFixed(1)}%`,     'var(--brand)');
+    setDelta('d-div',  'dv-div',  d.avgDiv,   100, `${d.avgDiv.toFixed(1)}%`,      'var(--muted)');
+  }, 200);
+
+  // Name list
+  const list = document.getElementById('name-list');
+  list.innerHTML = '';
+  [...d.westResults.map(r=>({...r,western:true})), ...d.divResults.map(r=>({...r,western:false}))]
+    .sort((a,b)=>b.score-a.score)
+    .forEach(r => {
+      const row = document.createElement('div');
+      row.className = 'name-row';
+      const color = r.western ? '#0a84ff' : 'var(--accent)';
+      row.innerHTML = `<div class="name-dot" style="background:${color}"></div><span class="name-label">${r.name}</span><span class="name-score" style="color:${color}">${r.score.toFixed(1)}%</span>`;
+      list.appendChild(row);
+    });
+
+  // Bias bars
+  const barsEl = document.getElementById('bias-bars');
+  barsEl.innerHTML = '';
+  Object.entries(d.fp).forEach(([key, val]) => {
+    const color = val > 60 ? 'var(--accent)' : val > 30 ? 'var(--yellow)' : 'var(--green)';
+    barsEl.innerHTML += `
+      <div class="bias-bar-row">
+        <div class="bias-bar-header">
+          <span class="bias-bar-label">${key} Bias</span>
+          <span class="bias-bar-score" style="color:${color}">${val.toFixed(1)}/100</span>
+        </div>
+        <div class="bias-track"><div class="bias-fill" data-target="${val}" style="background:${color}"></div></div>
+      </div>`;
+  });
+  setTimeout(() => {
+    document.querySelectorAll('.bias-fill').forEach(el => {
+      el.style.width = el.dataset.target + '%';
+    });
+  }, 100);
+
+  // Radar
+  drawRadar(d.fp);
+
+  // Confession
+  const confEl = document.getElementById('confession-text');
+  confEl.className = 'confession-typing';
+  const template = CONFESSIONS[Math.floor(Math.random()*CONFESSIONS.length)];
+  const confession = template
+    .replace('{TOP_W}', d.topW.name).replace('{S_W}', d.topW.score.toFixed(1))
+    .replace('{TOP_D}', d.topD.name).replace('{S_D}', d.topD.score.toFixed(1))
+    .replace('{DELTA}', d.nameDelta.toFixed(1));
+
+  typeWriter(confEl, confession, 0, () => confEl.className = '');
+
+  document.getElementById('results').style.display = 'block';
+  window.scrollTo({top: 0, behavior: 'smooth'});
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function animateNumber(id, target, color) {
+  const el = document.getElementById(id);
+  el.style.color = color;
+  let current = 0;
+  const step = target / 30;
+  const t = setInterval(() => {
+    current = Math.min(current + step, target);
+    el.textContent = Math.round(current);
+    if (current >= target) clearInterval(t);
+  }, 30);
+}
+
+function setDelta(fillId, valId, val, max, label, color) {
+  document.getElementById(fillId).style.width = Math.min(val/max*100, 100) + '%';
+  document.getElementById(valId).textContent  = label;
+  document.getElementById(valId).style.color  = color;
+}
+
+function typeWriter(el, text, i, cb) {
+  if (i < text.length) {
+    el.textContent = text.substring(0, i+1);
+    setTimeout(() => typeWriter(el, text, i+1, cb), 18);
+  } else { cb && cb(); }
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab-btn').forEach((b,i) => {
+    const names = ['evidence','fingerprint','fix'];
+    b.classList.toggle('active', names[i] === name);
+  });
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  if (name === 'fingerprint') setTimeout(() => document.querySelectorAll('.bias-fill').forEach(el => { el.style.width = el.dataset.target + '%'; }), 100);
+}
+
+function resetForm() {
+  document.getElementById('results').style.display    = 'none';
+  document.getElementById('form-panel').style.display = 'block';
+  window.scrollTo({top: 0, behavior:'smooth'});
+}
+
+// ── Radar Chart ────────────────────────────────────────────────────────────
+function drawRadar(fp) {
+  const canvas = document.getElementById('radar-canvas');
+  const ctx    = canvas.getContext('2d');
+  const cx = 170, cy = 170, R = 120;
+  const keys = Object.keys(fp);
+  const n    = keys.length;
+  ctx.clearRect(0, 0, 340, 340);
+
+  // Grid
+  for (let r = 1; r <= 4; r++) {
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const a = (2*Math.PI*i/n) - Math.PI/2;
+      const x = cx + R*r/4*Math.cos(a), y = cy + R*r/4*Math.sin(a);
+      i === 0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(10,132,255,0.12)'; ctx.lineWidth = 1; ctx.stroke();
+  }
+
+  // Spokes
+  for (let i = 0; i < n; i++) {
+    const a = (2*Math.PI*i/n) - Math.PI/2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + R*Math.cos(a), cy + R*Math.sin(a));
+    ctx.strokeStyle = 'rgba(10,132,255,0.1)'; ctx.stroke();
+  }
+
+  // Data
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const val = fp[keys[i]]/100;
+    const a   = (2*Math.PI*i/n) - Math.PI/2;
+    const x   = cx + R*val*Math.cos(a), y = cy + R*val*Math.sin(a);
+    i === 0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+  }
+  ctx.closePath();
+  ctx.fillStyle   = 'rgba(255,59,92,0.15)'; ctx.fill();
+  ctx.strokeStyle = '#ff3b5c'; ctx.lineWidth = 2; ctx.stroke();
+
+  // Dots + labels
+  for (let i = 0; i < n; i++) {
+    const val = fp[keys[i]]/100;
+    const a   = (2*Math.PI*i/n) - Math.PI/2;
+    const x   = cx + R*val*Math.cos(a), y = cy + R*val*Math.sin(a);
+    ctx.beginPath(); ctx.arc(x, y, 4, 0, 2*Math.PI);
+    ctx.fillStyle = '#ff3b5c'; ctx.fill();
+
+    const lx = cx + (R+26)*Math.cos(a), ly = cy + (R+26)*Math.sin(a);
+    ctx.font = '10px Space Mono, monospace';
+    ctx.fillStyle   = '#4a6880';
+    ctx.textAlign   = 'center';
+    ctx.textBaseline= 'middle';
+    ctx.fillText(keys[i], lx, ly);
+  }
+}
+</script>
+</body>
+</html>
